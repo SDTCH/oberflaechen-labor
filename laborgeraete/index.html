@@ -290,6 +290,10 @@
     .flame-mode small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.3; }
     .flame-mode.selected { background: var(--mint); border-color: var(--green); }
     .mode-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+    .parts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 12px; }
+    .part-note { display: flex; gap: 8px; align-items: start; padding: 9px 10px; border-radius: 12px; background: #f2f5ee; }
+    .part-note b { flex: 0 0 auto; color: var(--green); font-size: 10px; }
+    .part-note span { color: var(--muted); font-size: 10px; line-height: 1.3; }
     .mode-note { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--card); }
     .mini-flame { display: flex; justify-content: center; align-items: end; height: 43px; margin-bottom: 7px; }
     .mini-flame span { display: block; width: 16px; height: 38px; border-radius: 90% 10% 55% 50%; transform: rotate(0deg); background: #f5b933; }
@@ -532,6 +536,15 @@
               <div class="mode-note"><div class="mini-flame"><span></span></div><strong>Rauschend</strong><p>Luft weit offen. Laut und sehr heiß; nur wenn die Lehrkraft es sagt.</p></div>
               <div class="mode-note"><div class="mini-flame"><span></span></div><strong>Sicherheits-/Sparflamme</strong><p>Gas klein, Luft zu. Kleine gelbe Flamme, wenn gerade nicht erhitzt wird.</p></div>
             </div>
+            <h3 style="margin:18px 0 0">Die Teile am Brenner</h3>
+            <div class="parts-grid">
+              <div class="part-note"><b>Brennerrohr</b><span>Hier tritt das Gas-Luft-Gemisch aus.</span></div>
+              <div class="part-note"><b>Gasdüse</b><span>Leitet Gas in das Brennerrohr.</span></div>
+              <div class="part-note"><b>Luftregler</b><span>Regelt, wie viel Luft dazukommt.</span></div>
+              <div class="part-note"><b>Gaszufuhr</b><span>Der Schlauch führt Gas zum Brenner.</span></div>
+              <div class="part-note"><b>Brennerfuß</b><span>Gibt dem Brenner einen sicheren Stand.</span></div>
+              <div class="part-note"><b>Gasregler</b><span>Öffnet oder schließt die Gaszufuhr.</span></div>
+            </div>
             <div class="hotspot-note"><strong>Heißester Bereich:</strong> knapp über der Spitze des inneren blauen Kegels. Auch eine blaue Flamme kann man leicht übersehen.</div>
             <div class="safety-strip" style="background:var(--mint);margin-top:15px">
               <span class="safety-emoji" aria-hidden="true">↘</span>
@@ -746,12 +759,13 @@
 
     var missionIndex = 0;
     var selectedTools = new Set();
+    var missionStep = -1;
     function renderMissions() {
       document.getElementById("mission-list").innerHTML = missions.map(function(m,i) {
         return '<button class="mission-choice ' + (missionIndex===i?"selected":"") + '" data-mission="' + i + '"><strong>' + m.title + '</strong><span>' + m.brief + '</span></button>';
       }).join("");
       document.getElementById("mission-list").querySelectorAll("[data-mission]").forEach(function(btn) {
-        btn.addEventListener("click",function(){ missionIndex=Number(btn.dataset.mission); selectedTools.clear(); renderMissions(); renderBench(); });
+        btn.addEventListener("click",function(){ missionIndex=Number(btn.dataset.mission); missionStep=-1; selectedTools.clear(); renderMissions(); renderBench(); });
       });
     }
     function renderBench() {
@@ -772,6 +786,7 @@
         btn.addEventListener("click",function(){
           var id=btn.dataset.pick;
           if (selectedTools.has(id)) selectedTools.delete(id); else selectedTools.add(id);
+          missionStep=-1;
           document.getElementById("bench-message").textContent="";
           document.getElementById("step-guide").classList.remove("show");
           renderBench();
@@ -788,9 +803,10 @@
       guide.classList.remove("show");
       if (actual===expected) {
         message.className="bench-message good";
-        message.textContent="Alles da! Gute Auswahl. So gehst du im Übungsaufbau vor:";
-        guide.innerHTML="<strong>Dein Ablauf</strong><ol>"+mission.steps.map(function(s){return "<li>"+s+"</li>";}).join("")+"</ol>";
+        message.textContent="Alles da! Gehe jetzt Schritt für Schritt durch deinen Übungsaufbau.";
+        guide.innerHTML='<strong>Gute Auswahl!</strong><p>Starte den Ablauf und tippe dich durch die Schritte.</p><button class="button light small" id="begin-mission">Ablauf starten →</button>';
         guide.classList.add("show");
+        document.getElementById("begin-mission").addEventListener("click",function(){missionStep=0;renderMissionStep();});
       } else {
         var missing=mission.need.filter(function(id){return !selectedTools.has(id);}).map(function(id){return equipment.find(function(x){return x.id===id;}).name;});
         var extra=Array.from(selectedTools).filter(function(id){return !mission.need.includes(id);}).map(function(id){return equipment.find(function(x){return x.id===id;}).name;});
@@ -801,10 +817,22 @@
       }
     });
     document.getElementById("clear-bench").addEventListener("click",function(){
-      selectedTools.clear(); renderBench();
+      selectedTools.clear(); missionStep=-1; renderBench();
       document.getElementById("bench-message").textContent="Laborbank zurückgesetzt.";
       document.getElementById("step-guide").classList.remove("show");
     });
+    function renderMissionStep() {
+      var mission=missions[missionIndex];
+      var guide=document.getElementById("step-guide");
+      guide.classList.add("show");
+      if (missionStep>=mission.steps.length) {
+        guide.innerHTML='<strong>Auftrag geschafft! ✓</strong><p>Du hast die Geräte in der passenden Reihenfolge angewendet.</p><button class="button light small" id="repeat-mission">Noch einmal</button>';
+        document.getElementById("repeat-mission").addEventListener("click",function(){missionStep=0;renderMissionStep();});
+        return;
+      }
+      guide.innerHTML='<strong>Schritt '+(missionStep+1)+' von '+mission.steps.length+'</strong><p>'+mission.steps[missionStep]+'</p><button class="button light small" id="next-mission-step">'+(missionStep===mission.steps.length-1?"Auftrag abschließen":"Nächster Schritt →")+'</button>';
+      document.getElementById("next-mission-step").addEventListener("click",function(){missionStep++;renderMissionStep();});
+    }
     renderMissionsAndBench();
 
     const burner = {stage:0,air:0,gas:0,mode:"aus",checks:[false,false,false]};
@@ -830,7 +858,7 @@
       if (type==="blue") { outer.classList.add("blue"); inner.classList.add("blue"); }
       if (type==="roaring") { outer.classList.add("roaring"); inner.classList.add("roaring"); }
       if (type==="safety") outer.classList.add("safety");
-      var scale=type==="safety"?.52:type==="yellow"?.84:type==="roaring"?1.13:1;
+      var scale=type==="safety" ? 0.52 : type==="yellow" ? 0.84 : type==="roaring" ? 1.13 : 1;
       document.getElementById("flame-shape").style.transform="scale("+scale+")";
       document.getElementById("flame-name").textContent=flameTitle(type);
       var airText=["Luft zu","Luft geöffnet","Luft weit geöffnet"][burner.air] || "Luft zu";
@@ -912,7 +940,7 @@
       }
       var uses=equipment.map(function(x){return x.use;});
       var options=shuffle([item.use].concat(sampleOther(uses,item.use,3)));
-      return {prompt:"Welche Verwendung passt zum " + item.name + "?",choices:options,answer:item.use,explain:item.name + ": " + item.use};
+      return {prompt:"Welche Verwendung passt zu: " + item.name + "?",choices:options,answer:item.use,explain:item.name + ": " + item.use};
     }
     const burnerQuestions=[
       {prompt:"Was machst du vor einem echten Brennerversuch?",choices:["Freigabe der Lehrkraft abwarten und Schutzregeln prüfen","Sofort Gas aufdrehen","Papier neben den Brenner legen","Die Flamme selbst ausprobieren"],answer:"Freigabe der Lehrkraft abwarten und Schutzregeln prüfen",explain:"Gasgeräte werden in der Schule nur nach Freigabe und unter direkter Aufsicht bedient."},
